@@ -297,6 +297,10 @@
     .qtext{font-size:16.5px}
   }
 
+  .chap-btn.skip{opacity:.5}
+  .skiptag{display:inline-block;font-size:10px;line-height:1.5;padding:0 5px;border-radius:4px;
+    background:#fff3d6;color:#a06800;margin-left:4px;vertical-align:1px}
+
   /* 题库选择 / 下载 */
   .banks{display:none;flex-direction:column;gap:12px;padding:16px 14px 40px;max-width:820px;width:100%;margin:0 auto}
   body[data-view="banks"] .banks{display:flex}
@@ -429,6 +433,9 @@ function buildIndexes(){
     (byCh[q.ch]=byCh[q.ch]||[]).push(q); });
   QBYID = {}; DATA.questions.forEach(q=>QBYID[q.id]=q);
 }
+const SKIP_CH = ["第十三章", "第十四章", "第三十三章", "第三十四章", "第三十八章", "第四十五章", "第四十六章", "第四十七章", "第四十九章"];
+const isSkip = ch => SKIP_CH.indexOf(ch) >= 0;
+
 
 /* ================= 状态 ================= */
 const S = {
@@ -436,7 +443,7 @@ const S = {
   section:null,                      // {key,title,ids,source}
   pos:{},                            // 每个分区的续习位置：{分区key: 题目id}
   pet:{ coins:0, xp:0, lastCare:Date.now(), seen:{}, closed:false, x:null, y:null },  // 桌面宠物
-  filters:{ tiers:[], statuses:[], rand:false },   // 重要度 / 状态均可多选，空数组=不限
+  filters:{ tiers:[], statuses:[], rand:false }, hideSkip:true,   // 重要度 / 状态均可多选，空数组=不限
   gistOpen:false,
   saved:[], sessions:[],             // 分区收藏 / 每轮统计
   round:{ right:0, wrong:0, seen:{} },
@@ -509,12 +516,12 @@ function mkSection(key,title,ids,source){
   return { key, title, ids:uniq(ids), source, createdAt:Date.now() };
 }
 function secAll(){
-  let ids = ZHQ.map(q=>q.id);
+  let ids = ZHQ.filter(q=>!S.hideSkip||!isSkip(q.ch)).map(q=>q.id);
   ids = applyScopeFilters(ids);
   return mkSection('all|'+filterKey(), '全部题目'+filterSuffix(), ids, 'all');
 }
 function secChapter(no){
-  let ids = (byCh[no]||[]).filter(q=>q.lang!=='en').map(q=>q.id);
+  let ids = (byCh[no]||[]).filter(q=>q.lang!=='en').filter(q=>!S.hideSkip||!isSkip(q.ch)).map(q=>q.id);
   ids = applyScopeFilters(ids);
   const c = CH.find(x=>x.no===no);
   return mkSection('ch:'+no+'|'+filterKey(), (c?c.name:no)+filterSuffix(), ids, 'chapter');
@@ -632,8 +639,9 @@ function renderDrawer(){
   CH.filter(c=>!c.en).forEach(c=>{
     const ids = (byCh[c.no]||[]).map(q=>q.id);
     const st = statsOf(ids);
-    add(esc(c.name), st.done+'/'+ids.length, ()=>enter(secChapter(c.no)),
-      (S.section&&S.section.source==='chapter'&&S.section.key.startsWith('ch:'+c.no))?' active':'');
+    const _sk = isSkip(c.no);
+    add(esc(c.name) + (_sk ? ' <span class="skiptag">不考</span>' : ''), st.done+'/'+ids.length, ()=>enter(secChapter(c.no)),
+      (_sk?'skip ':'') + ((S.section&&S.section.source==='chapter'&&S.section.key.startsWith('ch:'+c.no))?' active':''));
   });
 
   const en = CH.find(c=>c.en);
@@ -1297,6 +1305,32 @@ try { renderAll(); } catch(err){
 }
 }
 
+
+
+/* 题目范围开关（隐藏不考章节） */
+(function(){
+  if(typeof renderFilter !== 'function') return;
+  var __rf = renderFilter;
+  renderFilter = function(){
+    __rf();
+    var box = document.getElementById('filterBody');
+    if(!box || box.querySelector('[data-scope]')) return;
+    var d = document.createElement('div');
+    d.className = 'fgroup';
+    d.innerHTML = '<div class="ft">题目范围</div><div class="frow">' +
+      '<button class="fopt ' + (S.hideSkip?'on':'') + '" data-scope="1">隐藏不考章节</button>' +
+      '<button class="fopt ' + (S.hideSkip?'':'on') + '" data-scope="0">全部题目</button></div>';
+    box.insertBefore(d, box.firstChild);
+    d.querySelectorAll('[data-scope]').forEach(function(b){
+      b.onclick = function(){
+        S.hideSkip = (b.dataset.scope === '1');
+        try { save(); } catch(e){}
+        try { rebuildSection(); } catch(e){}
+        renderQuiz(); renderFilter(); renderTopbar();
+      };
+    });
+  };
+})();
 
 /* ================= 桌面宠物（小药丸） ================= */
 const PET_CHEERS = ['哼哼哼～又背完一章，猪猪好崇拜你！','这章拿下了！哼哼，奖励自己打个滚','猪猪的肚子又装满知识啦～','哼哼！稳住，我们能赢！','这章已经吃进猪脑子里了！','记住的感觉真好，哼哼～'];
