@@ -626,6 +626,7 @@ function renderDrawer(){
     b.onclick = on; box.appendChild(b);
   };
   const zs = statsOf(ZHQ.map(q=>q.id));
+  add('← 选择题库', '', openBanks, '');
   add('全部题目', zs.done+'/'+zs.total, ()=>enter(secAll()), (!S.section||S.section.source==='all')?' active':'');
 
   CH.filter(c=>!c.en).forEach(c=>{
@@ -682,6 +683,7 @@ function renderHome(){
   $('#home').innerHTML = `
     <div class="hcard">
       <div class="htitle">${esc(DATA.bank||'医学题库')}</div>
+      <div style="text-align:right"><span class="link" id="switchBank">切换题库 ›</span></div>
       <div class="hsub">共 ${all.total} 题（不含英文题）· 已完成 ${all.done} 题</div>
       <div class="stats">
         <div class="stat"><b>${all.acc}%</b><span>正确率</span></div>
@@ -737,6 +739,7 @@ function renderHome(){
 
 /* ================= 顶栏 ================= */
 function renderTopbar(){
+  if(S.view==='banks'){ var tt=$('#tTitle'); if(tt) tt.textContent='选择题库'; var ts=$('#tSub'); if(ts) ts.textContent=BANKS.length+' 个题库'; return; }
   if(S.view==='home'){ $('#tTitle').textContent='首页'; $('#tSub').textContent=DATA.bank||''; return; }
   if(S.view==='fav'){ $('#tTitle').textContent='收藏夹'; $('#tSub').textContent=`分区 ${S.saved.length} · 题目 ${statsOf(DATA.questions.filter(q=>{const r=rec(q.id);return r&&r[2];}).map(q=>q.id)).total}`; return; }
   const q = QBYID[S.cur];
@@ -1160,6 +1163,18 @@ function decodeSync(t){
 }
 
 /* ================= 视图 ================= */
+
+function openBanks(){
+  S.view = 'banks';
+  document.body.dataset.view = 'banks';
+  renderBanks();
+  try { var tt = $('#tTitle'); if(tt) tt.textContent = '选择题库';
+        var ts = $('#tSub'); if(ts) ts.textContent = BANKS.length + ' 个题库'; } catch(e){}
+}
+document.addEventListener('click', function(e){
+  var t = e.target;
+  if(t && t.id === 'switchBank'){ openBanks(); }
+});
 
 function renderBanks(){
   var p = $('#banksPage');
