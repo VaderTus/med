@@ -597,7 +597,9 @@ function enter(sec, startId){
   S.round = { right:0, wrong:0, seen:{} };
   const arr = list();
   const last = sec && sec.key ? S.pos[sec.key] : null;
+  const _firstUndone = arr.find(q=>{ const r = rec(q.id); return !(r && r[0]); });
   S.cur = (startId!=null && arr.find(q=>q.id===startId)) ? startId
+        : _firstUndone ? _firstUndone.id
         : (last!=null && arr.find(q=>q.id===last)) ? last
         : (arr[0] ? arr[0].id : null);
   save(); renderAll(); closeAll();
